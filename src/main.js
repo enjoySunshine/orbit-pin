@@ -32,7 +32,7 @@ import Morphable, {
   registerMorphableType
 } from './animation/Morphable.js'
 import Path from './elements/Path.js'
-import PathArray from './types/PathArray.js'
+import PathArray, { morphPath } from './types/PathArray.js'
 import Pattern from './elements/Pattern.js'
 import PointArray from './types/PointArray.js'
 import Point from './types/Point.js'
@@ -162,3 +162,7 @@ registerMorphableType([
 ])
 
 makeMorphable()
+
+// PathArray needs arc-flag aware morphing, so override the generic morph
+// installed by makeMorphable after the morphable types are set up
+extend(PathArray, { morph: morphPath })

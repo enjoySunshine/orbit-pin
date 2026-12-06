@@ -73,4 +73,33 @@ describe('Ellipse.js', () => {
       })
     })
   })
+
+  describe('animation', () => {
+    it('interpolates both radii linearly while the center stays put', () => {
+      const canvas = SVG().addTo(container)
+      const ellipse = canvas.ellipse(40, 20).center(100, 80)
+
+      expect(ellipse.attr('rx')).toBe(20)
+      expect(ellipse.attr('ry')).toBe(10)
+
+      ellipse.animate(1000).ease('-').attr({ rx: 80, ry: 20 })
+
+      const timeline = ellipse.timeline()
+      const frames = [
+        { ms: 0, rx: 20, ry: 10, left: 80, top: 70 },
+        { ms: 500, rx: 50, ry: 15, left: 50, top: 65 },
+        { ms: 1000, rx: 80, ry: 20, left: 20, top: 60 }
+      ]
+
+      for (const frame of frames) {
+        timeline.time(frame.ms)
+        expect(ellipse.attr('rx')).toBe(frame.rx)
+        expect(ellipse.attr('ry')).toBe(frame.ry)
+        expect(ellipse.x()).toBe(frame.left)
+        expect(ellipse.y()).toBe(frame.top)
+        expect(ellipse.attr('cx')).toBe(100)
+        expect(ellipse.attr('cy')).toBe(80)
+      }
+    })
+  })
 })

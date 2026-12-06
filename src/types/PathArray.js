@@ -148,3 +148,74 @@ export default class PathArray extends SVGArray {
     return arrayToString(this)
   }
 }
+
+// Number of numeric parameters of every path command
+const segmentLengths = {
+  M: 2,
+  L: 2,
+  H: 1,
+  V: 1,
+  C: 6,
+  S: 4,
+  Q: 4,
+  T: 2,
+  A: 7,
+  Z: 0
+}
+
+// Split a flattened path (e.g. produced by toConsumable()) back into segments
+function splitIntoSegments(flat) {
+  const segments = []
+
+  for (let i = 0; i < flat.length;) {
+    const letter = flat[i]
+    const length = segmentLengths[letter] + 1
+    segments.push(flat.slice(i, i + length))
+    i += length
+  }
+
+  return segments
+}
+
+// Morph one path into another. Unlike the generic morph, the large-arc-flag
+// and sweep-flag of arc commands are booleans (0 or 1) and therefore switch
+// at the halfway point instead of being interpolated
+export function morphPath(from, to, pos, stepper, context) {
+  const fromSegments = splitIntoSegments(from)
+  const toSegments = splitIntoSegments(to)
+
+  // Running offset of the current segment within the flattened path so the
+  // shared stepper context (one entry per flattened value) can be addressed
+  let flatIndex = 0
+
+  const result = fromSegments.map((fromSegment, i) => {
+    const toSegment = toSegments[i] || []
+    const segmentOffset = flatIndex
+    flatIndex += fromSegment.length
+
+    return fromSegment.map((value, index) => {
+      // Command letters are kept as they are
+      if (typeof value !== 'number') {
+        return value
+      }
+
+      // The large-arc-flag (index 4) and sweep-flag (index 5) of an arc
+      // command are booleans (0 or 1) and therefore cannot be interpolated.
+      // Keep the from value until the halfway point and switch to the to
+      // value afterwards so every intermediate path stays valid.
+      if (fromSegment[0] === 'A' && (index === 4 || index === 5)) {
+        return pos < 0.5 ? value : toSegment[index]
+      }
+
+      return stepper.step(
+        value,
+        toSegment[index],
+        pos,
+        context[segmentOffset + index],
+        context
+      )
+    })
+  })
+
+  return this.fromArray(result)
+}

@@ -1,6 +1,6 @@
 /* globals describe, expect, it, beforeEach */
 
-import { PathArray, Box } from '../../../src/main.js'
+import { PathArray, Box, Morphable } from '../../../src/main.js'
 
 describe('PathArray.js', () => {
   let p1, p2, p3
@@ -92,6 +92,77 @@ describe('PathArray.js', () => {
     it('calculates the bounding box of the PathArray', () => {
       const box = new PathArray('M0 0 L 10 10').bbox()
       expect(box).toEqual(new Box(0, 0, 10, 10))
+    })
+  })
+
+  describe('morph()', () => {
+    let morpher
+
+    beforeEach(() => {
+      morpher = new Morphable()
+        .from('M0 0 A20 20 0 0 1 40 0')
+        .to('M0 0 A40 10 0 1 0 0 40')
+    })
+
+    it('keeps the start path at position 0', () => {
+      expect(morpher.at(0).toString()).toBe('M0 0A20 20 0 0 1 40 0 ')
+    })
+
+    it('interpolates the radii, rotation and endpoint numerically', () => {
+      const arc = morpher.at(0.25)[1]
+
+      expect(arc[1]).toBe(25)
+      expect(arc[2]).toBe(17.5)
+      expect(arc[3]).toBe(0)
+      expect(arc[6]).toBe(30)
+      expect(arc[7]).toBe(10)
+    })
+
+    it('keeps the arc flags binary and holds the from flags before the halfway point', () => {
+      const arc = morpher.at(0.25)[1]
+
+      expect(arc[4]).toBe(0)
+      expect(arc[5]).toBe(1)
+      expect(Number.isInteger(arc[4])).toBe(true)
+      expect(Number.isInteger(arc[5])).toBe(true)
+      expect(morpher.at(0.25).toString()).toBe('M0 0A25 17.5 0 0 1 30 10 ')
+    })
+
+    it('switches both arc flags to the to values at the halfway point', () => {
+      const arc = morpher.at(0.5)[1]
+
+      expect(arc[1]).toBe(30)
+      expect(arc[2]).toBe(15)
+      expect(arc[3]).toBe(0)
+      expect(arc[4]).toBe(1)
+      expect(arc[5]).toBe(0)
+      expect(arc[6]).toBe(20)
+      expect(arc[7]).toBe(20)
+      expect(morpher.at(0.5).toString()).toBe('M0 0A30 15 0 1 0 20 20 ')
+    })
+
+    it('keeps the to flags after the halfway point', () => {
+      const arc = morpher.at(0.75)[1]
+
+      expect(arc[1]).toBe(35)
+      expect(arc[2]).toBe(12.5)
+      expect(arc[4]).toBe(1)
+      expect(arc[5]).toBe(0)
+      expect(arc[6]).toBe(10)
+      expect(arc[7]).toBe(30)
+      expect(morpher.at(0.75).toString()).toBe('M0 0A35 12.5 0 1 0 10 30 ')
+    })
+
+    it('reaches the end path at position 1', () => {
+      expect(morpher.at(1).toString()).toBe('M0 0A40 10 0 1 0 0 40 ')
+    })
+
+    it('still interpolates non-arc segments numerically', () => {
+      const m = new Morphable()
+        .from('M0 0 L10 10 A5 5 0 0 1 20 20')
+        .to('M0 0 L30 30 A15 15 0 1 0 40 40')
+
+      expect(m.at(0.5).toString()).toBe('M0 0L20 20A10 10 0 1 0 30 30 ')
     })
   })
 })
